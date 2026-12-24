@@ -92,6 +92,7 @@ static int32_t write_all_pcm_data_using_on_write_callback(
        will return 'OV_EIMPL') */
 
     if (ret) {
+        vorbis_info_clear(&vi);
         return ret;
     }
 
@@ -138,11 +139,15 @@ static int32_t write_all_pcm_data_using_on_write_callback(
 
     int eos = 0;
     long j = 0;
+    /* samples_length counts the values of all channels, but libvorbis counts frames
+       (one value per channel), so everything below is in frames. */
+    long frames_left = samples_length / channels;
     while (!eos) {
         long to_read = samples_to_write;
-        if (j + to_read > samples_length) {
-            to_read = samples_length - j;
+        if (to_read > frames_left) {
+            to_read = frames_left;
         }
+        frames_left -= to_read;
 
         if (to_read == 0) {
             vorbis_analysis_wrote(&vd, 0);

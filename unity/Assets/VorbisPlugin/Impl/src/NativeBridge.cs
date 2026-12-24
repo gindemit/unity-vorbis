@@ -4,7 +4,7 @@ namespace OggVorbis
 {
     internal static class NativeBridge
     {
-#if UNITY_IOS && !UNITY_EDITOR
+#if (UNITY_IOS || UNITY_WEBGL) && !UNITY_EDITOR
         private const string PLUGIN_NAME = "__Internal";
 #else
         private const string PLUGIN_NAME = "VorbisPlugin";
@@ -69,7 +69,8 @@ namespace OggVorbis
         [DllImport(PLUGIN_NAME,
             CallingConvention = CallingConvention.Cdecl,
             EntryPoint = "open_read_file_stream")]
-        internal static extern System.IntPtr OpenReadFileStream(
+        internal static extern int OpenReadFileStream(
+            out System.IntPtr state,
             string filePath,
             out short channels,
             out int frequency);

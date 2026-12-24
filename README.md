@@ -58,6 +58,17 @@ UnityEngine.AudioClip sourceAudioClip = OggVorbis.VorbisPlugin.ToAudioClip(sourc
 UnityEngine.AudioClip sourceAudioClip = ...; // audio clip you want to serialize
 float quality = 0.4f; // optional parameter, values from 0 to 1
 byte[] bytes = OggVorbis.VorbisPlugin.GetOggVorbis(sourceAudioClip, quality);
+
+// Reading Vorbis OGG from file step by step, without loading all samples to memory (experimental):
+using (var stream = new OggVorbis.VorbisReadStream(pathToFile))
+{
+    float[] buffer = new float[1024 * stream.Channels];
+    int samplesPerChannel;
+    while ((samplesPerChannel = stream.Read(buffer)) > 0)
+    {
+        // buffer contains samplesPerChannel * stream.Channels interleaved samples
+    }
+}
 ```
 
 ## Usage

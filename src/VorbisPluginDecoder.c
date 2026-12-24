@@ -1,4 +1,3 @@
-#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,7 +20,10 @@ int32_t read_all_pcm_data_from_file(
     const int32_t max_samples_to_read) {
 
     vorbis_file_read_stream_state* state = NULL;
-    open_read_file_stream(&state, file_path, channels, frequency);
+    int32_t open_result = open_read_file_stream(&state, file_path, channels, frequency);
+    if (open_result != 0) {
+        return open_result;
+    }
 
     FloatArray all_pcm;
     initFloatArray(&all_pcm, state->vi->rate);
@@ -39,6 +41,8 @@ int32_t read_all_pcm_data_from_file(
             state->eof = 1;
         }
         else if (ret < 0) {
+            freeFloatArray(&all_pcm);
+            close_file_stream(state);
             return ERROR_READING_OGG_STREAM;
         }
         else {
@@ -78,10 +82,11 @@ int32_t read_all_pcm_data_from_memory(
     callbacks.close_func = ogg_file_callback_close_ogg;
     callbacks.tell_func = ogg_file_callback_tell_ogg;
 
-    int ret = ov_open_callbacks((void*)&t, &ov, NULL, -1, callbacks);
+    if (ov_open_callbacks((void*)&t, &ov, NULL, 0, callbacks) < 0) {
+        return ERROR_INPUT_FILESTREAM_IS_NOT_OGG_STREAM;
+    }
 
     vorbis_info* vi = ov_info(&ov, -1);
-    assert(vi);
 
     FloatArray all_pcm;
     initFloatArray(&all_pcm, max_samples_to_read);
@@ -95,6 +100,8 @@ int32_t read_all_pcm_data_from_memory(
             break;
         }
         else if (ret_read_float < 0) {
+            freeFloatArray(&all_pcm);
+            ov_clear(&ov);
             return ERROR_READING_OGG_STREAM;
         }
         else {
@@ -135,10 +142,13 @@ int32_t open_read_file_stream(vorbis_file_read_stream_state** state, const char*
     memset(state_to_return, 0, sizeof(vorbis_file_read_stream_state));
     state_to_return->file_stream = fopen(file_path, "rb");
     if (state_to_return->file_stream == NULL) {
+        free(state_to_return);
         return ERROR_CANNOT_OPEN_FILE_FOR_READ;
     }
 
     if (ov_open_callbacks(state_to_return->file_stream, &(state_to_return->vf), NULL, 0, OV_CALLBACKS_NOCLOSE) < 0) {
+        fclose(state_to_return->file_stream);
+        free(state_to_return);
         return ERROR_INPUT_FILESTREAM_IS_NOT_OGG_STREAM;
     }
 
@@ -153,13 +163,16 @@ int32_t open_read_file_stream(vorbis_file_read_stream_state** state, const char*
     *channels = state_to_return->vi->channels;
     *frequency = state_to_return->vi->rate;
     *state = state_to_return;
+    return 0;
 }
 int32_t read_from_file_stream(vorbis_file_read_stream_state* state, float* samples_to_fill, const int32_t max_samples_to_read) {
     /*  pcm is actually an array of floating point arrays, one for each channel of audio.
     If you are decoding stereo, pcm[0] will be the array of left channel samples,
     and pcm[1] will be the right channel.
     As you might expect, pcm[0][0] will be the first sample in the left channel,
-    and pcm[1][0] will be the first sample in the right channel.*/
+    and pcm[1][0] will be the first sample in the right channel.
+    max_samples_to_read and the returned value are samples per channel, so samples_to_fill
+    must have space for max_samples_to_read * channels values.*/
     long samples_actually_read = 0;
     do
     {
@@ -174,8 +187,8 @@ int32_t read_from_file_stream(vorbis_file_read_stream_state* state, float* sampl
             return ERROR_READING_OGG_STREAM;
         }
         else {
-            long counter = samples_actually_read;
             const int channels = state->vi->channels;
+            long counter = samples_actually_read * channels;
             for (int j = 0; j < ret; ++j) {
                 for (int i = 0; i < channels; ++i) {
                     samples_to_fill[counter++] = pcm[i][j];
