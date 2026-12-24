@@ -8,6 +8,7 @@
 #include "VorbisPlugin.h"
 #include "FloatArray.h"
 #include "ErrorCodes.h"
+#include "OpenFile.h"
 #include "OggFileCallbacks.h"
 
 
@@ -140,7 +141,7 @@ int32_t open_read_file_stream(vorbis_file_read_stream_state** state, const char*
         return ERROR_MALLOC_RETURNED_NULL;
     }
     memset(state_to_return, 0, sizeof(vorbis_file_read_stream_state));
-    state_to_return->file_stream = fopen(file_path, "rb");
+    state_to_return->file_stream = open_file_utf8(file_path, "rb");
     if (state_to_return->file_stream == NULL) {
         free(state_to_return);
         return ERROR_CANNOT_OPEN_FILE_FOR_READ;

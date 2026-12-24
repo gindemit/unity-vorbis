@@ -7,6 +7,7 @@
 
 #include "VorbisPlugin.h"
 #include "ErrorCodes.h"
+#include "OpenFile.h"
 #include "UnsignedCharArray.h"
 
 #define MEMORY_ARRAY_INITIAL_SIZE 4096
@@ -226,7 +227,7 @@ int32_t write_all_pcm_data_to_file(
         return ERROR_INVALID_FILEPATH_PARAMETER;
     }
     /* Open file stream to write in */
-    FILE *file_stream = fopen(file_path, "wb");
+    FILE *file_stream = open_file_utf8(file_path, "wb");
     if (file_stream == NULL) {
         return ERROR_CANNOT_OPEN_FILE_FOR_WRITE;
     }

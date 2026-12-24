@@ -276,6 +276,30 @@ static void test_invalid_input_returns_error() {
     assert(NULL == samples);
     printf("Invalid Input Returns Error Success\n");
 }
+static void test_non_english_file_name() {
+    /* "test" in Russian and "sound" in Japanese, encoded in UTF-8 */
+    const char* file_name = "\xD1\x82\xD0\xB5\xD1\x81\xD1\x82_\xE9\x9F\xB3.ogg";
+    float* source = create_sine_samples(5000, 2);
+    assert(0 == write_all_pcm_data_to_file(file_name, source, 10000, 2, 44100, 0.9f, 1024));
+
+    float* decoded = NULL;
+    int32_t decoded_length = 0;
+    int16_t channels = 0;
+    int32_t frequency = 0;
+    assert(0 == read_all_pcm_data_from_file(file_name, &decoded, &decoded_length, &channels, &frequency, 1024));
+    assert(10000 == decoded_length);
+    assert_samples_equal(source, decoded, decoded_length);
+    free_samples_array_native_memory(&decoded);
+    free(source);
+
+    /* Fails if the file was created with a garbled name */
+#ifdef _WIN32
+    assert(0 == _wremove(L"\x0442\x0435\x0441\x0442_\x97F3.ogg"));
+#else
+    assert(0 == remove(file_name));
+#endif
+    printf("Non English File Name Success\n");
+}
 
 int main(int argc, char** argv) {
     /* Pass a test name to run only one test. */
@@ -288,5 +312,6 @@ int main(int argc, char** argv) {
     RUN_TEST(test_round_trips)
     RUN_TEST(test_stereo_file_stream)
     RUN_TEST(test_invalid_input_returns_error)
+    RUN_TEST(test_non_english_file_name)
     return 0;
 }

@@ -21,7 +21,7 @@ namespace OggVorbis
             {
                 throw new System.IO.FileNotFoundException("The ogg file does not exist", filePath);
             }
-            int returnCode = NativeBridge.OpenReadFileStream(out _state, filePath, out short channels, out int frequency);
+            int returnCode = NativeBridge.OpenReadFileStream(out _state, NativeBridge.ToNativePath(filePath), out short channels, out int frequency);
             NativeErrorException.ThrowExceptionIfNecessary(returnCode);
             Channels = channels;
             Frequency = frequency;

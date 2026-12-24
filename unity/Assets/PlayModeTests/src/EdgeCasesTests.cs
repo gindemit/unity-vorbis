@@ -93,6 +93,22 @@ namespace PlayModeTests
             Assert.IsFalse(File.Exists(_pathToFile));
         }
 
+        [Test]
+        public void NonEnglishFileNamesWork(
+            [Values("\u0442\u0435\u0441\u0442.ogg", "\u97f3\u697d.ogg", "\u00fcml\u00e4ut.ogg")] string fileName)
+        {
+            _pathToFile = Path.Combine(Path.GetDirectoryName(_pathToFile), fileName);
+            AudioClip source = CreateSineClip(5000, 2);
+
+            VorbisPlugin.Save(_pathToFile, source, 0.9f);
+            Assert.IsTrue(File.Exists(_pathToFile));
+            AssertClipsAreEqual(source, VorbisPlugin.Load(_pathToFile));
+            using (var stream = new VorbisReadStream(_pathToFile))
+            {
+                Assert.AreEqual(5000, stream.Read(new float[20000]));
+            }
+        }
+
         private void AssertThrowsNotOggStream(byte[] bytes)
         {
             File.WriteAllBytes(_pathToFile, bytes);

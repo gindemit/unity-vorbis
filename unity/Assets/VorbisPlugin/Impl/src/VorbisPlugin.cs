@@ -34,7 +34,7 @@ namespace OggVorbis
 
             float[] pcm = new float[audioClip.samples * audioClip.channels];
             audioClip.GetData(pcm, 0);
-            int returnCode = NativeBridge.WriteAllPcmDataToFile(filePath, pcm, pcm.Length, finalChannelsCount, audioClip.frequency, quality, samplesToRead);
+            int returnCode = NativeBridge.WriteAllPcmDataToFile(NativeBridge.ToNativePath(filePath), pcm, pcm.Length, finalChannelsCount, audioClip.frequency, quality, samplesToRead);
             NativeErrorException.ThrowExceptionIfNecessary(returnCode);
         }
         public static byte[] GetOggVorbis(
@@ -103,7 +103,7 @@ namespace OggVorbis
             try
             {
                 returnCode = NativeBridge.ReadAllPcmDataFromFile(
-                    filePath,
+                    NativeBridge.ToNativePath(filePath),
                     out pcmPtr,
                     out int pcmLength,
                     out short channels,
