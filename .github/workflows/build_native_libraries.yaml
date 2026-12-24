@@ -240,6 +240,8 @@ jobs:
             out/Plugins/WebGL/libogg.a
 
   commit_and_push_native_libraries:
+    # Pull requests only build. The binaries are committed to dev after the merge.
+    if: github.event_name == 'push'
     needs: [build_windows, build_android, build_macos, build_ios, build_linux, build_webgl]
     runs-on: ubuntu-latest
     steps:
