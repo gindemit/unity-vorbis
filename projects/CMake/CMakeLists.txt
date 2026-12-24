@@ -153,7 +153,8 @@ endif()
 
 if (NOT VORBIS_WEB_ASSEMBLY)
     add_executable(VorbisPluginTest ../../src/PluginTest.c)
-    target_link_libraries(VorbisPluginTest VorbisPlugin)
+    # The tests also call ogg directly, and the Windows DLL does not export it.
+    target_link_libraries(VorbisPluginTest VorbisPlugin ogg)
     if (UNIX AND NOT APPLE)
         target_link_libraries(VorbisPluginTest m)
     endif()
