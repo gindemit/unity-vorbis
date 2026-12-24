@@ -3,6 +3,7 @@ using System.IO;
 using NUnit.Framework;
 using OggVorbis;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace PlayModeTests
 {
@@ -55,6 +56,38 @@ namespace PlayModeTests
             byte[] bytes = VorbisPlugin.GetOggVorbis(CreateSineClip(5000, 2));
             System.Array.Resize(ref bytes, 200);
             AssertThrowsNotOggStream(bytes);
+        }
+
+        [Test]
+        public void SaveWithInvalidQualityThrowsAndKeepsTheFile()
+        {
+            byte[] content = { 1, 2, 3 };
+            File.WriteAllBytes(_pathToFile, content);
+            AudioClip source = CreateSineClip(100, 1);
+
+            var exception = Assert.Throws<NativeErrorException>(() => VorbisPlugin.Save(_pathToFile, source, 2f));
+            Assert.AreEqual(NativeErrorCode.ERROR_INVALID_BASE_QUALITY_PARAMETER, exception.NativeErrorCode);
+            Assert.AreEqual(content, File.ReadAllBytes(_pathToFile));
+
+            exception = Assert.Throws<NativeErrorException>(() => VorbisPlugin.GetOggVorbis(source, 2f));
+            Assert.AreEqual(NativeErrorCode.ERROR_INVALID_BASE_QUALITY_PARAMETER, exception.NativeErrorCode);
+        }
+
+        [Test]
+        public void ClipWithUnreadableSamplesThrows()
+        {
+            AudioClip source = AudioClip.Create("Streamed", 1000, 1, 44100, true);
+            LogAssert.ignoreFailingMessages = true;
+            try
+            {
+                Assert.Throws<System.InvalidOperationException>(() => VorbisPlugin.Save(_pathToFile, source));
+                Assert.IsFalse(File.Exists(_pathToFile));
+                Assert.Throws<System.InvalidOperationException>(() => VorbisPlugin.GetOggVorbis(source));
+            }
+            finally
+            {
+                LogAssert.ignoreFailingMessages = false;
+            }
         }
 
         [Test]

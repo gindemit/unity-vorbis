@@ -9,6 +9,10 @@
 #include <stdint.h>
 #include <string.h>
 #include "ErrorCodes.h"
+#ifndef _WIN32
+#include <signal.h>
+#include <sys/resource.h>
+#endif
 
 const char* OGG_TEST_FILE_NAME = "1_ogg_plugin_test.ogg";
 
@@ -301,6 +305,136 @@ static void test_non_english_file_name() {
     printf("Non English File Name Success\n");
 }
 
+/* Gives every page of the stream a new serial number, because the streams of a chained file must differ. */
+static void set_stream_serial(unsigned char* bytes, int32_t length, unsigned char serial) {
+    unsigned char* page = bytes;
+    while (page < bytes + length) {
+        long segments = page[26];
+        ogg_page og;
+        og.header = page;
+        og.header_len = 27 + segments;
+        og.body = page + og.header_len;
+        og.body_len = 0;
+        for (long i = 0; i < segments; ++i) {
+            og.body_len += page[27 + i];
+        }
+        page[14] = serial;
+        ogg_page_checksum_set(&og);
+        page += og.header_len + og.body_len;
+    }
+}
+static void test_chained_streams(int16_t first_channels, int16_t second_channels) {
+    const int32_t frames = 44100;
+    const int16_t stream_channels[] = { first_channels, second_channels };
+    char* bytes[2] = { NULL, NULL };
+    int32_t lengths[2] = { 0, 0 };
+    for (int i = 0; i < 2; ++i) {
+        float* source = create_sine_samples(frames, stream_channels[i]);
+        /* Noise makes the stream long enough to need several ogg pages. */
+        uint32_t noise = 1;
+        for (int32_t j = 0; j < frames * stream_channels[i]; ++j) {
+            noise = noise * 1664525u + 1013904223u;
+            source[j] += 0.2f * (noise >> 16) / 65536.0f;
+        }
+        assert(0 == write_all_pcm_data_to_memory(&bytes[i], &lengths[i], source, frames * stream_channels[i], stream_channels[i], 44100, 0.4f, 1024));
+        set_stream_serial((unsigned char*)bytes[i], lengths[i], (unsigned char)(i + 1));
+        free(source);
+    }
+    int32_t chained_length = lengths[0] + lengths[1];
+    char* chained = (char*)malloc(chained_length);
+    assert(chained != NULL);
+    memcpy(chained, bytes[0], lengths[0]);
+    memcpy(chained + lengths[0], bytes[1], lengths[1]);
+    write_test_file(chained, chained_length);
+
+    int same_channels = first_channels == second_channels;
+    int32_t expected_result = same_channels ? 0 : ERROR_READING_OGG_STREAM;
+    int32_t expected_length = same_channels ? 2 * frames * first_channels : 0;
+    float* samples = NULL;
+    int32_t samples_length = 0;
+    int16_t channels = 0;
+    int32_t frequency = 0;
+    assert(expected_result == read_all_pcm_data_from_memory(chained, chained_length, &samples, &samples_length, &channels, &frequency, 1024));
+    assert(expected_length == samples_length);
+    free_samples_array_native_memory(&samples);
+    samples_length = 0;
+    assert(expected_result == read_all_pcm_data_from_file(OGG_TEST_FILE_NAME, &samples, &samples_length, &channels, &frequency, 1024));
+    assert(expected_length == samples_length);
+    free_samples_array_native_memory(&samples);
+
+    vorbis_file_read_stream_state* state = NULL;
+    assert(0 == open_read_file_stream(&state, OGG_TEST_FILE_NAME, &channels, &frequency));
+    float* buffer = (float*)malloc(sizeof(float) * 1000 * channels);
+    assert(buffer != NULL);
+    int32_t read;
+    while ((read = read_from_file_stream(state, buffer, 1000)) > 0) {
+    }
+    assert(expected_result == read);
+    free(buffer);
+    close_file_stream(state);
+
+    free(chained);
+    free_memory_array_for_write_all_pcm_data(bytes[0]);
+    free_memory_array_for_write_all_pcm_data(bytes[1]);
+}
+static void test_chained_files() {
+    test_chained_streams(1, 1);
+    test_chained_streams(2, 2);
+    test_chained_streams(2, 1);
+    test_chained_streams(1, 2);
+    printf("Chained Files Success\n");
+}
+static void test_invalid_arguments_keep_existing_file() {
+    const char content[] = "existing content";
+    float samples[100] = { 0 };
+    write_test_file(content, sizeof(content));
+    assert(ERROR_INVALID_BASE_QUALITY_PARAMETER == write_all_pcm_data_to_file(OGG_TEST_FILE_NAME, samples, 100, 1, 44100, 2.0f, 1024));
+    assert(ERROR_INVALID_FREQUENCY_PARAMETER == write_all_pcm_data_to_file(OGG_TEST_FILE_NAME, samples, 100, 1, 1, 0.4f, 1024));
+
+    char actual[sizeof(content)] = { 0 };
+    FILE* file = fopen(OGG_TEST_FILE_NAME, "rb");
+    assert(file != NULL);
+    assert(sizeof(content) == fread(actual, 1, sizeof(content), file));
+    fclose(file);
+    assert(0 == memcmp(content, actual, sizeof(content)));
+    printf("Invalid Arguments Keep Existing File Success\n");
+}
+static void test_huge_read_chunk() {
+    float* source = create_sine_samples(5000, 1);
+    char* bytes = NULL;
+    int32_t bytes_length = 0;
+    assert(0 == write_all_pcm_data_to_memory(&bytes, &bytes_length, source, 5000, 1, 44100, 0.4f, INT32_MAX));
+    float* samples = NULL;
+    int32_t samples_length = 0;
+    int16_t channels = 0;
+    int32_t frequency = 0;
+    assert(0 == read_all_pcm_data_from_memory(bytes, bytes_length, &samples, &samples_length, &channels, &frequency, INT32_MAX));
+    assert(5000 == samples_length);
+    free_samples_array_native_memory(&samples);
+    free_memory_array_for_write_all_pcm_data(bytes);
+    free(source);
+    printf("Huge Read Chunk Success\n");
+}
+#ifndef _WIN32
+/* The file size limit makes writes fail in the same way as a full disk. */
+static void test_full_disk_returns_error() {
+    struct rlimit old_limit;
+    assert(0 == getrlimit(RLIMIT_FSIZE, &old_limit));
+    struct rlimit new_limit = old_limit;
+    new_limit.rlim_cur = 2000;
+    signal(SIGXFSZ, SIG_IGN);
+    fflush(stdout);
+
+    float* source = create_sine_samples(44100, 1);
+    assert(0 == setrlimit(RLIMIT_FSIZE, &new_limit));
+    int32_t result = write_all_pcm_data_to_file(OGG_TEST_FILE_NAME, source, 44100, 1, 44100, 0.4f, 1024);
+    assert(0 == setrlimit(RLIMIT_FSIZE, &old_limit));
+    assert(ERROR_WRITING_FILE == result);
+    free(source);
+    printf("Full Disk Returns Error Success\n");
+}
+#endif
+
 int main(int argc, char** argv) {
     /* Pass a test name to run only one test. */
     const char* only = argc > 1 ? argv[1] : NULL;
@@ -313,5 +447,11 @@ int main(int argc, char** argv) {
     RUN_TEST(test_stereo_file_stream)
     RUN_TEST(test_invalid_input_returns_error)
     RUN_TEST(test_non_english_file_name)
+    RUN_TEST(test_chained_files)
+    RUN_TEST(test_invalid_arguments_keep_existing_file)
+    RUN_TEST(test_huge_read_chunk)
+#ifndef _WIN32
+    RUN_TEST(test_full_disk_returns_error)
+#endif
     return 0;
 }

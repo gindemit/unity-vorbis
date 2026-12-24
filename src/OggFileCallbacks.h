@@ -8,7 +8,7 @@ typedef struct ogg_file
     size_t fileSize;
 } ogg_file;
 
-size_t ogg_file_callback_read_ogg(void* dst, size_t size1, size_t size2, void* fh)
+static size_t ogg_file_callback_read_ogg(void* dst, size_t size1, size_t size2, void* fh)
 {
     ogg_file* of = (ogg_file*)fh;
     size_t len = size1 * size2;
@@ -21,7 +21,7 @@ size_t ogg_file_callback_read_ogg(void* dst, size_t size1, size_t size2, void* f
     return len;
 }
 
-int ogg_file_callback_seek_ogg(void* fh, ogg_int64_t to, int type) {
+static int ogg_file_callback_seek_ogg(void* fh, ogg_int64_t to, int type) {
     ogg_file* of = (ogg_file*)fh;
 
     switch (type) {
@@ -48,12 +48,12 @@ int ogg_file_callback_seek_ogg(void* fh, ogg_int64_t to, int type) {
     return 0;
 }
 
-int ogg_file_callback_close_ogg(void* fh)
+static int ogg_file_callback_close_ogg(void* fh)
 {
     return 0;
 }
 
-long ogg_file_callback_tell_ogg(void* fh)
+static long ogg_file_callback_tell_ogg(void* fh)
 {
     ogg_file* of = (ogg_file*)fh;
     return (of->curPtr - of->filePtr);

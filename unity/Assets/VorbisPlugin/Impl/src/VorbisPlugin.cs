@@ -32,8 +32,7 @@ namespace OggVorbis
                 filePath += ".ogg";
             }
 
-            float[] pcm = new float[audioClip.samples * audioClip.channels];
-            audioClip.GetData(pcm, 0);
+            float[] pcm = GetSamples(audioClip);
             int returnCode = NativeBridge.WriteAllPcmDataToFile(NativeBridge.ToNativePath(filePath), pcm, pcm.Length, finalChannelsCount, audioClip.frequency, quality, samplesToRead);
             NativeErrorException.ThrowExceptionIfNecessary(returnCode);
         }
@@ -60,8 +59,7 @@ namespace OggVorbis
             byte[] bytes;
             try
             {
-                float[] pcm = new float[audioClip.samples * audioClip.channels];
-                audioClip.GetData(pcm, 0);
+                float[] pcm = GetSamples(audioClip);
                 returnCode = NativeBridge.WriteAllPcmDataToMemory(
                     out bytesPtr,
                     out int bytesLength,
@@ -77,8 +75,10 @@ namespace OggVorbis
             }
             finally
             {
-                returnCode = NativeBridge.FreeMemoryArrayForWriteAllPcmData(bytesPtr);
-                NativeErrorException.ThrowExceptionIfNecessary(returnCode);
+                if (bytesPtr != System.IntPtr.Zero)
+                {
+                    NativeBridge.FreeMemoryArrayForWriteAllPcmData(bytesPtr);
+                }
             }
             return bytes;
         }
@@ -165,6 +165,17 @@ namespace OggVorbis
                 NativeErrorException.ThrowExceptionIfNecessary(returnCode);
             }
             return audioClip;
+        }
+
+        private static float[] GetSamples(UnityEngine.AudioClip audioClip)
+        {
+            float[] samples = new float[audioClip.samples * audioClip.channels];
+            if (!audioClip.GetData(samples, 0))
+            {
+                throw new System.InvalidOperationException(
+                    $"Can't read the samples of the audio clip \"{audioClip.name}\", its load type is {audioClip.loadType} and load state is {audioClip.loadState}");
+            }
+            return samples;
         }
     }
 }

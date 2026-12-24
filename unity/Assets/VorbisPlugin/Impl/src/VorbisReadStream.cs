@@ -52,6 +52,8 @@ namespace OggVorbis
                 throw new System.ArgumentException("The buffer should have space for at least one sample per channel", nameof(buffer));
             }
             int result = NativeBridge.ReadFromFileStream(_state, buffer, samplesPerChannel);
+            // Without this the finalizer can close the stream while the native code reads from it
+            System.GC.KeepAlive(this);
             if (result < 0)
             {
                 NativeErrorException.ThrowExceptionIfNecessary(result);

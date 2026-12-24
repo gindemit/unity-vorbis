@@ -16,7 +16,7 @@ typedef struct vorbis_file_read_stream_state {
     OggVorbis_File vf;
     int eof;
     int current_section;
-    vorbis_info* vi;
+    int channels;
 } vorbis_file_read_stream_state;
 
 EXPORT_API int32_t write_all_pcm_data_to_file(

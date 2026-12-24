@@ -12,6 +12,31 @@
 
 #define MEMORY_ARRAY_INITIAL_SIZE 4096
 
+static int32_t validate_write_parameters(
+    const float* samples,
+    const int32_t samples_length,
+    const int16_t channels,
+    const int32_t frequency,
+    const float base_quality) {
+
+    if (samples == NULL) {
+        return ERROR_INVALID_SAMPLES_PARAMETER;
+    }
+    if (samples_length <= 0) {
+        return ERROR_INVALID_SAMPLESLENGTH_PARAMETER;
+    }
+    if (channels != 1 && channels != 2) {
+        return ERROR_INVALID_CHANNELS_PARAMETER;
+    }
+    if (frequency < 8000 || frequency > 192000) {
+        return ERROR_INVALID_FREQUENCY_PARAMETER;
+    }
+    if (!(base_quality >= 0 && base_quality <= 1)) {
+        return ERROR_INVALID_BASE_QUALITY_PARAMETER;
+    }
+    return 0;
+}
+
 static int32_t write_all_pcm_data_using_on_write_callback(
     void (*on_write_callback)(
         const void* write_to_impl,
@@ -29,22 +54,6 @@ static int32_t write_all_pcm_data_using_on_write_callback(
     if (on_write_callback == NULL) {
         return ERROR_INVALID_WRITE_CALLBACK_PARAMETER;
     }
-    if (samples == NULL) {
-        return ERROR_INVALID_SAMPLES_PARAMETER;
-    }
-    if (samples_length <= 0) {
-        return ERROR_INVALID_SAMPLESLENGTH_PARAMETER;
-    }
-    if (channels != 1 && channels != 2) {
-        return ERROR_INVALID_CHANNELS_PARAMETER;
-    }
-    if (frequency < 8000 || frequency > 192000) {
-        return ERROR_INVALID_FREQUENCY_PARAMETER;
-    }
-    if (base_quality < 0 || base_quality > 1) {
-        return ERROR_INVALID_BASE_QUALITY_PARAMETER;
-    }
-
     ogg_stream_state os; /* take physical pages, weld into a logical stream of packets */
     ogg_page         og; /* one Ogg bitstream page.  Vorbis packets are inside */
     ogg_packet       op; /* one raw packet of data for decode */
@@ -226,6 +235,11 @@ int32_t write_all_pcm_data_to_file(
     if (file_path == NULL) {
         return ERROR_INVALID_FILEPATH_PARAMETER;
     }
+    /* Validate before fopen, because it erases the existing file */
+    int32_t validation_result = validate_write_parameters(samples, samples_length, channels, frequency, base_quality);
+    if (validation_result != 0) {
+        return validation_result;
+    }
     /* Open file stream to write in */
     FILE *file_stream = open_file_utf8(file_path, "wb");
     if (file_stream == NULL) {
@@ -240,8 +254,12 @@ int32_t write_all_pcm_data_to_file(
         frequency,
         base_quality,
         samples_to_read);
-    fflush(file_stream);
-    fclose(file_stream);
+    int write_failed = ferror(file_stream);
+    /* fclose writes the rest of the buffered data */
+    write_failed |= fclose(file_stream);
+    if (result == 0 && write_failed) {
+        return ERROR_WRITING_FILE;
+    }
     return result;
 }
 static void on_write_to_unsigned_char_array(
@@ -268,6 +286,11 @@ int32_t write_all_pcm_data_to_memory(
     const float base_quality,
     const int32_t samples_to_read) {
 
+    int32_t validation_result = validate_write_parameters(samples, samples_length, channels, frequency, base_quality);
+    if (validation_result != 0) {
+        return validation_result;
+    }
+
     UnsignedCharArray char_array;
     initUnsignedCharArray(&char_array, MEMORY_ARRAY_INITIAL_SIZE);
     int32_t result = write_all_pcm_data_using_on_write_callback(
@@ -279,9 +302,16 @@ int32_t write_all_pcm_data_to_memory(
         frequency,
         base_quality,
         samples_to_read);
+    if (result == 0 && char_array.array == NULL) {
+        return ERROR_MALLOC_RETURNED_NULL;
+    }
+    if (result != 0) {
+        freeUnsignedCharArray(&char_array);
+        return result;
+    }
     *memory_array = char_array.array;
     *memory_array_length = char_array.used;
-    return result;
+    return 0;
 }
 int32_t free_memory_array_for_write_all_pcm_data(char* memory_array) {
     if (memory_array == NULL) {
