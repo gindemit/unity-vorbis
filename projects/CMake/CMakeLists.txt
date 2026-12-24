@@ -3,6 +3,11 @@
 
 cmake_minimum_required(VERSION 3.6)
 
+# Without this the library only loads on the macOS version of the build machine and newer.
+if (VORBIS_OSX AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "" FORCE)
+endif()
+
 project(VorbisPlugin C)
 
 if (MSVC)
@@ -141,7 +146,7 @@ endif()
 if (ANDROID)
     add_custom_command(
         TARGET VorbisPlugin POST_BUILD
-        COMMAND "${ANDROID_TOOLCHAIN_PREFIX}strip" -g -S -d --strip-debug --verbose
+        COMMAND ${CMAKE_STRIP} --strip-debug
                 "${VORBIS_PLUGIN_OUTPUT_DIR}/$<TARGET_FILE_NAME:VorbisPlugin>"
         COMMENT "Strip debug symbols done on final binary.")
 endif()
