@@ -39,7 +39,8 @@ namespace PlayModeTests
 
             for (int i = 0; i < samplesFromResourcesFile.Length; ++i)
             {
-                if (Mathf.Abs(samplesFromResourcesFile[i] - samplesFromLoadedOggFile[i]) > 0.2f)
+                // Negated, so that NaN fails too
+                if (!(Mathf.Abs(samplesFromResourcesFile[i] - samplesFromLoadedOggFile[i]) <= 0.2f))
                 {
                     Assert.Fail($"Wrong sample value at {i}: {samplesFromResourcesFile[i]} and {samplesFromLoadedOggFile[i]}");
                 }
