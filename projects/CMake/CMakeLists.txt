@@ -31,6 +31,9 @@ elseif (VORBIS_OSX)
     set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/VorbisPluginBuild)
 endif()
 
+# CMake 4 refuses the old minimum versions of the ogg and vorbis projects without this.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+
 add_subdirectory(${OGG_ROOT} ${CMAKE_CURRENT_BINARY_DIR}/ogg_build)
 
 # Allow the in-tree Vorbis build to reuse the ogg target we just added instead of
