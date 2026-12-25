@@ -31,7 +31,7 @@ To install the Unity Vorbis Plugin using the Unity Package Manager, follow these
 2. Click the `+` button in the top-left corner and select `Add package from git URL...`.
 3. Enter the following URL and click `Add`:
    ```
-   https://github.com/gindemit/unity-vorbis.git?path=/unity/Assets/VorbisPlugin/#0.4.1
+   https://github.com/gindemit/unity-vorbis.git?path=/unity/Assets/VorbisPlugin/#0.5.0
    ```
 
 For more detailed instructions, please visit the [Installation Guide](https://github.com/gindemit/unity-vorbis/wiki/Installation-Guide) on the wiki.
