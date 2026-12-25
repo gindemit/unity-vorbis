@@ -3,6 +3,11 @@
 
 cmake_minimum_required(VERSION 3.6)
 
+# Without this the library only loads on the macOS version of the build machine and newer.
+if (VORBIS_OSX AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "" FORCE)
+endif()
+
 project(VorbisPlugin C)
 
 if (MSVC)
@@ -25,6 +30,9 @@ if (VORBIS_IOS)
 elseif (VORBIS_OSX)
     set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/VorbisPluginBuild)
 endif()
+
+# CMake 4 refuses the old minimum versions of the ogg and vorbis projects without this.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 
 add_subdirectory(${OGG_ROOT} ${CMAKE_CURRENT_BINARY_DIR}/ogg_build)
 
@@ -141,14 +149,15 @@ endif()
 if (ANDROID)
     add_custom_command(
         TARGET VorbisPlugin POST_BUILD
-        COMMAND "${ANDROID_TOOLCHAIN_PREFIX}strip" -g -S -d --strip-debug --verbose
+        COMMAND ${CMAKE_STRIP} --strip-debug
                 "${VORBIS_PLUGIN_OUTPUT_DIR}/$<TARGET_FILE_NAME:VorbisPlugin>"
         COMMENT "Strip debug symbols done on final binary.")
 endif()
 
 if (NOT VORBIS_WEB_ASSEMBLY)
     add_executable(VorbisPluginTest ../../src/PluginTest.c)
-    target_link_libraries(VorbisPluginTest VorbisPlugin)
+    # The tests also call ogg directly, and the Windows DLL does not export it.
+    target_link_libraries(VorbisPluginTest VorbisPlugin ogg)
     if (UNIX AND NOT APPLE)
         target_link_libraries(VorbisPluginTest m)
     endif()

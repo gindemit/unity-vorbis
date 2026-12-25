@@ -4,17 +4,26 @@ namespace OggVorbis
 {
     internal static class NativeBridge
     {
-#if UNITY_IOS && !UNITY_EDITOR
+#if (UNITY_IOS || UNITY_WEBGL) && !UNITY_EDITOR
         private const string PLUGIN_NAME = "__Internal";
 #else
         private const string PLUGIN_NAME = "VorbisPlugin";
 #endif
 
+        /// <summary>
+        /// The native code expects null-terminated UTF-8 paths. The default string marshalling
+        /// uses the system code page on Windows, which garbles non-English file names.
+        /// </summary>
+        internal static byte[] ToNativePath(string filePath)
+        {
+            return System.Text.Encoding.UTF8.GetBytes(filePath + '\0');
+        }
+
         [DllImport(PLUGIN_NAME,
             CallingConvention = CallingConvention.Cdecl,
             EntryPoint = "write_all_pcm_data_to_file")]
         internal static extern int WriteAllPcmDataToFile(
-            string filePath,
+            byte[] filePathUtf8,
             float[] samples,
             int samplesLength,
             short channels,
@@ -43,7 +52,7 @@ namespace OggVorbis
             CallingConvention = CallingConvention.Cdecl,
             EntryPoint = "read_all_pcm_data_from_file")]
         internal static extern int ReadAllPcmDataFromFile(
-            string filePath,
+            byte[] filePathUtf8,
             out System.IntPtr samples,
             out int samplesLength,
             out short channels,
@@ -69,8 +78,9 @@ namespace OggVorbis
         [DllImport(PLUGIN_NAME,
             CallingConvention = CallingConvention.Cdecl,
             EntryPoint = "open_read_file_stream")]
-        internal static extern System.IntPtr OpenReadFileStream(
-            string filePath,
+        internal static extern int OpenReadFileStream(
+            out System.IntPtr state,
+            byte[] filePathUtf8,
             out short channels,
             out int frequency);
         [DllImport(PLUGIN_NAME,

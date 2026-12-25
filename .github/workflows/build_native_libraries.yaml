@@ -169,7 +169,8 @@ jobs:
             out/Release/Plugins/iOS/*/libogg.a
 
   build_linux:
-    runs-on: ubuntu-latest
+    # An old version on purpose: a library built on a newer one can require a newer glibc.
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -240,6 +241,8 @@ jobs:
             out/Plugins/WebGL/libogg.a
 
   commit_and_push_native_libraries:
+    # Pull requests only build. The binaries are committed to dev after the merge.
+    if: github.event_name == 'push'
     needs: [build_windows, build_android, build_macos, build_ios, build_linux, build_webgl]
     runs-on: ubuntu-latest
     steps:
